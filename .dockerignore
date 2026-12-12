@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+bot.db
+bot.db-*
+docs
+tests
+*.pen
+.DS_Store
+.claude
+.pnpm-store
+.superdesign
+botshop-platform

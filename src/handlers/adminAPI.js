@@ -1,16 +1,29 @@
+const crypto = require('crypto');
 const db = require('../database');
 const config = require('../config');
 const { deliverCredentials } = require('./deliveryHandler');
+
+function timingSafeMatch(provided, expected) {
+    if (typeof provided !== 'string' || typeof expected !== 'string' || !expected) {
+        return false;
+    }
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length) {
+        return false;
+    }
+    return crypto.timingSafeEqual(a, b);
+}
 
 /**
  * Setup REST API routes for web admin panel
  * All routes prefixed with /api/admin
  */
 function setupAdminAPI(app, bot) {
-    // Auth middleware
+    // Auth middleware (header-only x-api-key + constant-time comparison — fixes R3-04 / H7)
     const authMiddleware = (req, res, next) => {
-        const apiKey = req.headers['x-api-key'] || req.query.apiKey;
-        if (apiKey !== config.adminApiKey) {
+        const apiKey = req.headers['x-api-key'];
+        if (!timingSafeMatch(apiKey, config.adminApiKey)) {
             return res.status(401).json({ error: true, message: 'Unauthorized', code: 'UNAUTHORIZED' });
         }
         next();

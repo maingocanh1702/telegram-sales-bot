@@ -1,6 +1,26 @@
+const crypto = require('crypto');
 const db = require('../database');
 const config = require('../config');
 const { deliverCredentials } = require('./deliveryHandler');
+
+function verifySepayAuthHeader(authHeader, expectedKey) {
+    if (!expectedKey) {
+        return false;
+    }
+    if (typeof authHeader !== 'string') {
+        return false;
+    }
+    const match = authHeader.trim().match(/^Apikey\s+(.+)$/i);
+    if (!match) {
+        return false;
+    }
+    const provided = Buffer.from(match[1].trim(), 'utf8');
+    const expected = Buffer.from(expectedKey, 'utf8');
+    if (provided.length !== expected.length) {
+        return false;
+    }
+    return crypto.timingSafeEqual(provided, expected);
+}
 
 /**
  * Setup Express route for SePay webhook
@@ -9,10 +29,14 @@ const { deliverCredentials } = require('./deliveryHandler');
 function setupWebhookHandler(app, bot) {
     app.post(config.webhookPath, async (req, res) => {
         try {
-            const payload = req.body;
+            // Mandatory Authorization: Apikey <SEPAY_WEBHOOK_API_KEY|SEPAY_API_KEY> verification (R3-04)
+            const expectedKey = config.sepayWebhookApiKey;
+            if (!verifySepayAuthHeader(req.headers['authorization'], expectedKey)) {
+                console.warn('🚫 Rejected unauthenticated SePay webhook request');
+                return res.status(401).json({ error: true, message: 'Unauthorized webhook', code: 'UNAUTHORIZED_WEBHOOK' });
+            }
 
-            // Note: SePay doesn't support custom auth headers in webhooks.
-            // Security is handled via secret webhook path (WEBHOOK_PATH env var).
+            const payload = req.body;
 
             console.log(`📥 Webhook: ${payload.transferType} ${payload.transferAmount} — code: ${payload.code || 'N/A'}`);
 
@@ -131,7 +155,7 @@ function setupWebhookHandler(app, bot) {
         }
     });
 
-    console.log(`📡 SePay webhook listening at POST ${config.webhookPath}`);
+    console.log('📡 SePay webhook handler active (path redacted for security)');
 }
 
-module.exports = { setupWebhookHandler };
+module.exports = { setupWebhookHandler, verifySepayAuthHeader };

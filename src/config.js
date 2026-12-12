@@ -46,10 +46,11 @@ const config = {
 
   // SePay
   sepayApiKey: process.env.SEPAY_API_KEY,
+  sepayWebhookApiKey: process.env.SEPAY_WEBHOOK_API_KEY || process.env.SEPAY_API_KEY,
   sepayVaName: process.env.SEPAY_VA_NAME || '',
 
-  // Admin Panel
-  adminApiKey: process.env.ADMIN_API_KEY || process.env.SEPAY_API_KEY,
+  // Admin Panel (must be dedicated ADMIN_API_KEY — never fall back to SEPAY_API_KEY)
+  adminApiKey: process.env.ADMIN_API_KEY || '',
 
   // Server
   port: parseInt(process.env.PORT) || 3000,
